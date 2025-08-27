@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Road to the Bill - Interactive Simulation</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for the simulation */
+        body {
+            font-family: "Inter", sans-serif;
+            background-color: #f0f4f8; /* Light blue-gray background */
+            display: flex;
+            justify-content: center;
+            align-items: flex-start; /* Align to top to allow scrolling if content is long */
+            min-height: 100vh;
+            padding: 2rem;
+            box-sizing: border-box;
+        }
+        .container {
+            max-width: 900px;
+            width: 100%;
+            background-color: #ffffff;
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .header {
+            background: linear-gradient(135deg, #4f46e5, #6366f1); /* Indigo gradient */
+            color: white;
+            padding: 2rem;
+            border-top-left-radius: 1rem;
+            border-top-right-radius: 1rem;
+            text-align: center;
+        }
+        .content {
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+        .feedback-message {
+            padding: 1rem 1.5rem;
+            border-radius: 0.75rem;
+            background-color: #e0f2fe; /* Light blue */
+            border-left: 5px solid #0ea5e9; /* Blue accent */
+            color: #0c4a6e; /* Darker blue text */
+            font-size: 0.95rem;
+        }
+        .feedback-message.positive {
+            background-color: #d1fae5; /* Light green */
+            border-left-color: #10b981; /* Green accent */
+            color: #065f46;
+        }
+        .feedback-message.negative {
+            background-color: #fee2e2; /* Light red */
+            border-left-color: #ef4444; /* Red accent */
+            color: #991b1b;
+        }
+        .choice-button {
+            background-color: #6366f1; /* Indigo */
+            color: white;
+            padding: 0.85rem 1.5rem;
+            border-radius: 0.75rem;
+            font-weight: 600;
+            transition: background-color 0.2s, transform 0.2s;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .choice-button:hover {
+            background-color: #4f46e5; /* Darker indigo */
+            transform: translateY(-2px);
+        }
+        .choice-button:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        .score-display {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #4f46e5; /* Indigo */
+        }
+
+        /* Modal specific styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        .modal-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 1rem;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.2);
+            text-align: center;
+            transform: translateY(-20px);
+            transition: transform 0.3s ease;
+        }
+        .modal-overlay.show .modal-content {
+            transform: translateY(0);
+        }
+        .modal-title {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: #4f46e5;
+            margin-bottom: 1rem;
+        }
+        .modal-message {
+            font-size: 1.1rem;
+            color: #374151;
+            margin-bottom: 2rem;
+            line-height: 1.6;
+        }
+        .modal-button {
+            background-color: #6366f1;
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            font-weight: 600;
+            transition: background-color 0.2s;
+            cursor: pointer;
+        }
+        .modal-button:hover {
+            background-color: #4f46e5;
+        }
+        .restart-button {
+            margin-top: 1.5rem;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            body {
+                padding: 1rem;
+            }
+            .header {
+                padding: 1.5rem;
+            }
+            .content {
+                padding: 1.5rem;
+            }
+            .modal-content {
+                padding: 1.5rem;
+            }
+            .modal-title {
+                font-size: 1.5rem;
+            }
+            .modal-message {
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body class="selection:bg-indigo-200 selection:text-indigo-800">
+    <div class="container">
+        <div class="header">
+            <h1 class="text-4xl font-extrabold mb-2">Road to the Bill</h1>
+            <p class="text-lg font-light opacity-90">An Interactive U.S. Government Simulation</p>
+        </div>
+
+        <div class="content">
+            <!-- Score Display -->
+            <div class="flex justify-between items-center bg-gray-50 p-3 rounded-lg shadow-sm">
+                <p class="text-gray-700 font-medium">Current Score:</p>
+                <p id="score" class="score-display">0 Points</p>
+            </div>
+
+            <!-- Simulation Narrative/Scenario -->
+            <div id="scenario-text" class="bg-white p-6 rounded-lg shadow-md text-gray-800 text-lg leading-relaxed border-t-4 border-indigo-400">
+                Welcome to the "Road to the Bill" simulation! Are you ready to navigate the complex journey of a bill becoming a law in the United States?
+            </div>
+
+            <!-- Feedback Message Area -->
+            <div id="feedback-area" class="min-h-[60px] flex items-center justify-center">
+                <!-- Feedback messages will appear here -->
+            </div>
+
+            <!-- Choice Buttons -->
+            <div id="choices-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <button class="choice-button" data-choice-id="start">Start Your Journey</button>
+            </div>
+
+            <!-- Restart Button (initially hidden) -->
+            <button id="restart-button" class="choice-button restart-button hidden bg-red-500 hover:bg-red-600 focus:ring-red-500 mt-4" onclick="startGame()">Restart Simulation</button>
+        </div>
+    </div>
+
+    <!-- Custom Modal for Game Over/Important Messages -->
+    <div id="simulation-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2 id="modal-title" class="modal-title">Simulation Over!</h2>
+            <p id="modal-message" class="modal-message">You have completed the journey. Your final score is 0 points.</p>
+            <button id="modal-close-button" class="modal-button" onclick="hideModal(); startGame();">Start New Journey</button>
+        </div>
+    </div>
+
+    <script>
+        // Game State Variables
+        let currentSceneId = 'start';
+        let score = 0;
+
+        // DOM Elements
+        const scenarioText = document.getElementById('scenario-text');
+        const choicesContainer = document.getElementById('choices-container');
+        const feedbackArea = document.getElementById('feedback-area');
+        const scoreDisplay = document.getElementById('score');
+        const restartButton = document.getElementById('restart-button');
+
+        const modalOverlay = document.getElementById('simulation-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMessage = document.getElementById('modal-message');
+        const modalCloseButton = document.getElementById('modal-close-button');
+
+
+        // Define the scenes and their interactions
+        // Each scene has:
+        // - id: Unique identifier
+        // - text: Description of the current situation
+        // - choices: An array of options for the student
+        //   - text: The label for the choice button
+        //   - consequence: The feedback message after selecting this choice
+        //   - effect: An object containing changes to score and the next scene ID
+        // - type: 'decision' for interaction, 'outcome' for a final result
+        const scenes = {
+            'start': {
+                text: "You are a concerned citizen with an idea to improve public education. What's your first step?",
+                choices: [
+                    { text: "Draft a detailed bill proposal yourself", consequence: "That's an ambitious start! While you can draft a bill, only a member of Congress can formally introduce it. This might get your idea noticed, but it won't become a law directly.", effect: { score: 10, nextSceneId: 'idea_to_rep' } },
+                    { text: "Contact your local Representative or Senator", consequence: "Excellent! Reaching out to your elected officials is a crucial first step. They can sponsor your idea as a bill.", effect: { score: 20, nextSceneId: 'idea_to_rep' } }
+                ],
+                type: 'decision'
+            },
+            'idea_to_rep': {
+                text: "Your idea has caught the attention of Representative Smith, who agrees to sponsor your bill. It's now officially introduced in the House of Representatives. What happens next?",
+                choices: [
+                    { text: "It immediately goes to a full House vote.", consequence: "Not quite. After introduction, a bill first goes through a committee for review and refinement. Jumping straight to a floor vote is very rare and usually only for non-controversial measures or resolutions.", effect: { score: -5, nextSceneId: 'committee_review' } },
+                    { text: "It is assigned to a committee for review.", consequence: "Correct! Bills are typically referred to specialized committees based on their subject matter. This allows for detailed examination.", effect: { score: 20, nextSceneId: 'committee_review' } }
+                ],
+                type: 'decision'
+            },
+            'committee_review': {
+                text: "Your bill, 'The Student Success Act,' is now in the House Education and Labor Committee. What is the committee's primary action?",
+                choices: [
+                    { text: "They debate and vote on it immediately.", consequence: "Committees typically don't vote right away. They first hold hearings, gather information, and often send it to a subcommittee for detailed work.", effect: { score: -5, nextSceneId: 'subcommittee_action' } },
+                    { text: "They schedule hearings, research, and markups (amendments).", consequence: "Exactly! Committees are the 'workhorses' of Congress. They thoroughly examine bills, gather expert opinions, and propose changes to improve them.", effect: { score: 25, nextSceneId: 'subcommittee_action' } }
+                ],
+                type: 'decision'
+            },
+            'subcommittee_action': {
+                text: "The subcommittee has reviewed your bill. They can choose to report it favorably, unfavorably, or pigeonhole it (set it aside indefinitely). What's the best outcome for your bill?",
+                choices: [
+                    { text: "They pigeonhole the bill.", consequence: "Oh no! Pigeonholing means the bill dies in committee, effectively stopping its progress without a vote.", effect: { score: -20, nextSceneId: 'bill_dies_committee' } },
+                    { text: "They report the bill favorably to the full committee.", consequence: "Excellent news! A favorable report means the subcommittee believes the bill should move forward to the full committee for consideration.", effect: { score: 30, nextSceneId: 'committee_vote' } }
+                ],
+                type: 'decision'
+            },
+            'committee_vote': {
+                text: "The full Education and Labor Committee now considers your bill, with any subcommittee amendments. They must decide to report it to the full House or kill it. What's a common outcome for many bills at this stage?",
+                choices: [
+                    { text: "Most bills pass the committee and go to the floor.", consequence: "Surprisingly, no. Most bills introduced never make it out of committee. This is where many bills 'die.'", effect: { score: -10, nextSceneId: 'bill_dies_committee' } },
+                    { text: "Many bills are revised, defeated, or simply not acted upon.", consequence: "Unfortunately, this is often true. The committee process is a major hurdle, and only bills with significant support or merit advance.", effect: { score: 15, nextSceneId: 'floor_action_house' } }
+                ],
+                type: 'decision' // This scene will lead to floor action even if "many bills are revised..."
+            },
+            'floor_action_house': {
+                text: "Good news! Your bill has successfully passed committee and is now on the House calendar. What is a key difference in how debate is managed in the House compared to the Senate?",
+                choices: [
+                    { text: "The House has unlimited debate, allowing for filibusters.", consequence: "Incorrect. Unlimited debate and filibusters are features of the Senate. The House operates under strict rules regarding debate time due to its larger size.", effect: { score: -10, nextSceneId: 'floor_vote_house' } },
+                    { text: "The House has a Rules Committee that sets specific debate limits.", consequence: "That's right! The House Rules Committee plays a powerful role, setting the terms for debate, including time limits and whether amendments can be offered.", effect: { score: 20, nextSceneId: 'floor_vote_house' } }
+                ],
+                type: 'decision'
+            },
+            'floor_vote_house': {
+                text: "After debate, your bill is brought to a vote on the House floor. What type of vote is most commonly used for important legislation?",
+                choices: [
+                    { text: "Voice vote (members say 'Aye' or 'No').", consequence: "While voice votes are used for minor issues, for significant legislation, a recorded vote is almost always taken to hold members accountable.", effect: { score: -5, nextSceneId: 'bill_passed_house' } },
+                    { text: "Recorded vote (members' votes are individually counted and published).", consequence: "Correct! Recorded votes are essential for transparency and accountability, especially on major bills.", effect: { score: 25, nextSceneId: 'bill_passed_house' } }
+                ],
+                type: 'decision'
+            },
+            'bill_passed_house': {
+                text: "Great job! The House has passed 'The Student Success Act.' What's the next logical step for the bill to become law?",
+                choices: [
+                    { text: "It goes directly to the President for signature.", consequence: "Not yet! A bill must pass *both* chambers of Congress in identical form before it can go to the President.", effect: { score: -10, nextSceneId: 'send_to_senate' } },
+                    { text: "It is sent to the Senate for their consideration.", consequence: "Exactly! The bill now begins its journey through the Senate, undergoing a similar process.", effect: { score: 30, nextSceneId: 'send_to_senate' } }
+                ],
+                type: 'decision'
+            },
+            'send_to_senate': {
+                text: "Your bill arrives in the Senate. Here, it will again go through committee review and floor debate. A key difference in the Senate is the possibility of a filibuster. What is a filibuster?",
+                choices: [
+                    { text: "A procedure to quickly end debate and move to a vote.", consequence: "That's the opposite! A filibuster is used to *prolong* debate and delay or prevent a vote on a bill.", effect: { score: -15, nextSceneId: 'senate_floor_vote' } },
+                    { text: "An attempt by a senator to block a vote by extending debate.", consequence: "Precisely! Filibusters can be overcome by a cloture vote, which requires 60 senators.", effect: { score: 35, nextSceneId: 'senate_floor_vote' } }
+                ],
+                type: 'decision'
+            },
+            'senate_floor_vote': {
+                text: "After surviving committee and a potential filibuster, your bill is voted on by the full Senate. Let's assume it passes, but with a few amendments. What happens next, since the House and Senate versions are now different?",
+                choices: [
+                    { text: "The President chooses which version to sign.", consequence: "No, the President only acts on bills that have passed both chambers in *identical* form.", effect: { score: -10, nextSceneId: 'conference_committee' } },
+                    { text: "A conference committee is formed to reconcile the differences.", consequence: "Spot on! When two chambers pass different versions of a bill, a conference committee composed of members from both chambers works to create a unified version.", effect: { score: 40, nextSceneId: 'conference_committee' } }
+                ],
+                type: 'decision'
+            },
+            'conference_committee': {
+                text: "The conference committee has successfully ironed out the differences and created a compromise version of 'The Student Success Act.' What is required for this new version to move forward?",
+                choices: [
+                    { text: "Only the conference committee members need to approve it.", consequence: "Not quite. While they create the compromise, both the House and the Senate must approve the final conference report.", effect: { score: -10, nextSceneId: 'final_congressional_vote' } },
+                    { text: "Both the House and Senate must vote to approve the conference report.", consequence: "Absolutely! Both chambers must pass the identical compromise bill (the 'conference report') before it can go to the President.", effect: { score: 30, nextSceneId: 'final_congressional_vote' } }
+                ],
+                type: 'decision'
+            },
+            'final_congressional_vote': {
+                text: "Both the House and Senate have now approved the identical 'Student Success Act' as reported by the conference committee. The bill is officially 'enrolled' and sent to the President. What are the President's options?",
+                choices: [
+                    { text: "Sign the bill into law.", consequence: "Excellent! If the President signs it, your bill officially becomes a federal law!", effect: { score: 50, nextSceneId: 'bill_becomes_law' } },
+                    { text: "Veto the bill.", consequence: "A veto! This is a presidential rejection. Congress can still override a veto with a two-thirds vote in both chambers, but it's difficult.", effect: { score: 0, nextSceneId: 'bill_vetoed' } },
+                    { text: "Allow the bill to become law without a signature.", consequence: "This happens if the President takes no action within 10 days while Congress is in session. It becomes law without their explicit approval.", effect: { score: 30, nextSceneId: 'bill_becomes_law_no_sign' } },
+                    { text: "Pocket veto (if Congress is adjourned).", consequence: "A shrewd move! If Congress adjourns within the 10-day period and the President doesn't sign it, the bill dies without the possibility of an override.", effect: { score: 0, nextSceneId: 'bill_pocket_veto' } }
+                ],
+                type: 'decision'
+            },
+            // Outcome Scenes
+            'bill_becomes_law': {
+                text: "Congratulations! The President has signed 'The Student Success Act' into law. Your idea has successfully navigated the complex legislative process and will now impact public education across the nation. You've earned a great score!",
+                choices: [],
+                type: 'outcome',
+                feedbackType: 'positive'
+            },
+            'bill_becomes_law_no_sign': {
+                text: "The President allowed 'The Student Success Act' to become law without a signature. While not an explicit endorsement, your bill is now officially law! A successful journey!",
+                choices: [],
+                type: 'outcome',
+                feedbackType: 'positive'
+            },
+            'bill_vetoed': {
+                text: "Oh no! The President has vetoed 'The Student Success Act'. While Congress can attempt to override the veto, it requires a significant two-thirds majority in both chambers, which is very challenging to achieve. Your bill faces a tough battle to become law now.",
+                choices: [],
+                type: 'outcome',
+                feedbackType: 'negative'
+            },
+            'bill_pocket_veto': {
+                text: "The President has issued a pocket veto! Because Congress adjourned before the 10-day period expired, the bill dies without becoming law, and Congress cannot override this action. Your bill has been stopped.",
+                choices: [],
+                type: 'outcome',
+                feedbackType: 'negative'
+            },
+            'bill_dies_committee': {
+                text: "Unfortunately, 'The Student Success Act' has died in committee. Many bills never make it past this stage due to lack of support, competing priorities, or being pigeonholed. Better luck next time!",
+                choices: [],
+                type: 'outcome',
+                feedbackType: 'negative'
+            }
+        };
+
+        /**
+         * Initializes the game state and displays the first scene.
+         */
+        function startGame() {
+            currentSceneId = 'start';
+            score = 0;
+            updateScore();
+            hideFeedback();
+            displayScene(currentSceneId);
+            restartButton.classList.add('hidden'); // Hide restart button initially
+            hideModal(); // Ensure modal is hidden at start
+        }
+
+        /**
+         * Displays the current scene's text and choice buttons.
+         * @param {string} sceneId - The ID of the scene to display.
+         */
+        function displayScene(sceneId) {
+            const scene = scenes[sceneId];
+            if (!scene) {
+                console.error("Scene not found:", sceneId);
+                return;
+            }
+
+            scenarioText.innerHTML = scene.text;
+            choicesContainer.innerHTML = ''; // Clear previous choices
+
+            if (scene.choices && scene.choices.length > 0) {
+                scene.choices.forEach((choice, index) => {
+                    const button = document.createElement('button');
+                    button.classList.add('choice-button', 'text-left');
+                    button.textContent = choice.text;
+                    button.dataset.choiceIndex = index; // Store index to retrieve choice data
+                    button.addEventListener('click', () => makeChoice(choice));
+                    choicesContainer.appendChild(button);
+                });
+                // Ensure choices container is visible if there are choices
+                choicesContainer.classList.remove('hidden');
+                restartButton.classList.add('hidden'); // Hide restart button when making choices
+            } else {
+                // If no choices, it's an outcome scene
+                choicesContainer.classList.add('hidden'); // Hide choices
+                displayFeedback(scene.text, scene.feedbackType || 'neutral');
+                showModal('Simulation Complete!', `Your final score: ${score} points. ${scene.text}`, true);
+                restartButton.classList.remove('hidden'); // Show restart button after outcome
+            }
+        }
+
+        /**
+         * Processes the user's chosen option, updates score, displays feedback, and moves to the next scene.
+         * @param {object} choice - The chosen option object.
+         */
+        function makeChoice(choice) {
+            score += choice.effect.score;
+            updateScore();
+            displayFeedback(choice.consequence, choice.effect.score >= 0 ? 'positive' : 'negative');
+            currentSceneId = choice.effect.nextSceneId;
+
+            // Small delay to allow feedback to be read before changing scene
+            setTimeout(() => {
+                displayScene(currentSceneId);
+            }, 1500);
+        }
+
+        /**
+         * Displays a feedback message to the user.
+         * @param {string} message - The message to display.
+         * @param {string} type - 'positive', 'negative', or 'neutral' for styling.
+         */
+        function displayFeedback(message, type = 'neutral') {
+            feedbackArea.innerHTML = `<div class="feedback-message ${type}">${message}</div>`;
+        }
+
+        /**
+         * Hides any active feedback message.
+         */
+        function hideFeedback() {
+            feedbackArea.innerHTML = '';
+        }
+
+        /**
+         * Updates the score display.
+         */
+        function updateScore() {
+            scoreDisplay.textContent = `${score} Points`;
+        }
+
+        /**
+         * Shows the custom modal with a title and message.
+         * @param {string} title - The title for the modal.
+         * @param {string} message - The main message content.
+         * @param {boolean} isGameOver - If true, the button text will be "Start New Journey".
+         */
+        function showModal(title, message, isGameOver = false) {
+            modalTitle.textContent = title;
+            modalMessage.textContent = message;
+            if (isGameOver) {
+                modalCloseButton.textContent = "Start New Journey";
+                modalCloseButton.onclick = () => { hideModal(); startGame(); };
+            } else {
+                modalCloseButton.textContent = "Continue";
+                modalCloseButton.onclick = hideModal;
+            }
+            modalOverlay.classList.add('show');
+        }
+
+        /**
+         * Hides the custom modal.
+         */
+        function hideModal() {
+            modalOverlay.classList.remove('show');
+        }
+
+
+        // Initialize the simulation when the window loads
+        window.onload = startGame;
+
+    </script>
+</body>
+</html>
